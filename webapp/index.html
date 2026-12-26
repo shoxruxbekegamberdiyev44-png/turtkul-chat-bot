@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Turtkul Chat</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0a0a0d;
+      --card: #15151b;
+      --card2: #1c1c24;
+      --border: rgba(255,255,255,0.08);
+      --gold: #e5b84b;
+      --pink: #e94e77;
+      --text: #f5f5f7;
+      --muted: #9a9aa6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .header {
+      height: 52px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 18px;
+      color: var(--gold);
+    }
+    .header-actions { display: flex; gap: 8px; }
+    .icon-btn {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      background: var(--card2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 15px;
+    }
+    .main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 16px;
+      position: relative;
+    }
+    .hidden { display: none !important; }
+
+    /* Card Swipe View */
+    .card-wrap {
+      height: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+      position: relative;
+      border-radius: 22px;
+      overflow: hidden;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .card-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .card-grad {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(10,10,13,0.95) 0%, rgba(10,10,13,0.55) 35%, transparent 65%);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 18px;
+    }
+    .card-top-right {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      display: flex;
+      gap: 8px;
+      z-index: 3;
+    }
+    .card-name { font-size: 26px; font-weight: 800; line-height: 1.15; }
+    .card-city { font-size: 14px; color: #d5d5de; margin-top: 4px; display: flex; align-items: center; gap: 4px; }
+    .tags-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      margin-top: 12px;
+      margin-bottom: 6px;
+    }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag {
+      background: rgba(255,255,255,0.12);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.15);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+    .bio-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(20,20,26,0.88);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      line-height: 1.45;
+      color: #e4e4ec;
+    }
+    .expand-btn {
+      position: absolute;
+      right: 16px;
+      bottom: 88px;
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.14);
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+    .actions-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 18px;
+      margin-top: 16px;
+    }
+    .act-btn {
+      width: 56px; height: 56px;
+      border-radius: 50%;
+      border: none;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .act-btn:active { transform: scale(0.92); }
+    .act-skip { background: rgba(255,255,255,0.12); color: #fff; border: 1px solid var(--border); }
+    .act-msg { background: var(--gold); color: #111; }
+    .act-like { background: var(--pink); color: #fff; }
+
+    /* Likers Grid */
+    .section-title { font-size: 14px; font-weight: 700; color: var(--gold); margin-bottom: 10px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .mini-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .mini-card img { width: 100%; aspect-ratio: 3/3.6; object-fit: cover; }
+    .mini-info { padding: 8px 10px; }
+    .mini-name { font-weight: 700; font-size: 14px; }
+    .mini-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .mini-btns { display: flex; gap: 6px; margin-top: 8px; }
+    .btn-sm {
+      flex: 1;
+      padding: 7px;
+      border-radius: 10px;
+      border: none;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-pink { background: var(--pink); color: #fff; }
+    .btn-gold { background: var(--gold); color: #111; }
+    .btn-dark { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+
+    /* Chats Tab */
+    .matches-strip {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .match-tile {
+      flex: 0 0 84px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .match-tile img {
+      width: 84px;
+      height: 108px;
+      object-fit: cover;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    .match-tile span {
+      display: block;
+      font-size: 12px;
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chat-list { display: flex; flex-direction: column; gap: 10px; }
+    .chat-row {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .chat-row img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+    .chat-meta { flex: 1; min-width: 0; }
+    .chat-name { font-weight: 700; font-size: 15px; }
+    .chat-last { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .send-pill {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      background: rgba(56,152,255,0.16);
+      color: #4aa8ff;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Chat Thread Overlay */
+    .chat-screen {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+    }
+    .chat-msgs {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .bubble {
+      max-width: 78%;
+      padding: 9px 13px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    .bubble.me { align-self: flex-end; background: var(--gold); color: #111; border-bottom-right-radius: 4px; }
+    .bubble.them { align-self: flex-start; background: var(--card2); color: var(--text); border-bottom-left-radius: 4px; }
+    .chat-input-bar {
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+      background: var(--card);
+    }
+    .chat-input-bar input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 10px 14px;
+      color: var(--text);
+      outline: none;
+    }
+
+    /* Forms & Profile */
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      max-width: 460px;
+      margin: 0 auto 14px;
+    }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      background: var(--gold);
+      color: #111;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    /* Bottom Nav */
+    .nav {
+      height: 62px;
+      background: #0e0e13;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      flex-shrink: 0;
+    }
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      position: relative;
+    }
+    .nav-btn.active { color: var(--gold); }
+    .nav-btn .ico { font-size: 18px; }
+    .badge {
+      position: absolute;
+      top: 6px;
+      right: calc(50% - 20px);
+      background: var(--gold);
+      color: #111;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 999px;
+    }
+
+    /* Empty / Toast / Match Modal */
+    .empty {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+    .toast {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #23232e;
+      border: 1px solid var(--gold);
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      z-index: 99;
+    }
+    .admin-msg {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="brand">♡ Turtkul Chat</div>
+    <div class="header-actions">
+      <button class="icon-btn" onclick="openFilterModal()" title="Filtr">▽</button>
+      <button class="icon-btn" onclick="reportCurrent()" title="Shikoyat">⚠</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- TAB 1: ANKETALAR -->
+    <div id="tab-feed" style="height:100%">
+      <div id="feed-container" style="height:100%"></div>
+    </div>
+
+    <!-- TAB 2: LAYKLAR -->
+    <div id="tab-likers" class="hidden">
+      <div class="section-title">Sizga layk bosganlar</div>
+      <div id="likers-grid" class="grid"></div>
+    </div>
+
+    <!-- TAB 3: CHATLAR -->
+    <div id="tab-chats" class="hidden">
+      <div class="section-title">O'zaro yoqtirishlar</div>
+      <div id="matches-strip" class="matches-strip"></div>
+      <div class="section-title">Xabarlar</div>
+      <div id="chat-list" class="chat-list"></div>
+    </div>
+
+    <!-- TAB 4: PROFIL & ADMIN -->
+    <div id="tab-profile" class="hidden">
+      <div class="panel">
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
+          <img id="prof-preview" src="" style="width:72px;height:72px;border-radius:16px;object-fit:cover;background:#222" />
+          <div>
+            <div style="font-weight:700;font-size:16px" id="prof-title">Mening anketam</div>
+            <label style="display:inline-block;margin-top:6px;padding:6px 12px;background:var(--card2);border:1px solid var(--border);border-radius:10px;font-size:12px;cursor:pointer">
+              📷 Rasm yuklash
+              <input type="file" accept="image/*" class="hidden" onchange="uploadPhoto(event)" />
+            </label>
+          </div>
+        </div>
+
+        <div class="field"><label>Ismingiz</label><input id="f-name" placeholder="Ism" /></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="field">
+            <label>Jinsingiz</label>
+            <select id="f-gender">
+              <option value="m">👦 Bola</option>
+              <option value="f">👧 Qiz</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Kimni qidiryapsiz</label>
+            <select id="f-looking">
+              <option value="f">👧 Qizlar</option>
+              <option value="m">👦 Bolalar</option>
+              <option value="any">👥 Farqi yo'q</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="field"><label>Tug'ilgan yil</label><input id="f-year" type="number" placeholder="2003" /></div>
+          <div class="field"><label>Shahar / Tuman</label><input id="f-city" placeholder="To'rtko'l" /></div>
+        </div>
+        <div class="field">
+          <label>O'zingiz haqingizda va nimani yoqtirasiz (vergul bilan yozing)</label>
+          <textarea id="f-about" rows="3" placeholder="Sayohat, Musiqa, Sport..."></textarea>
+        </div>
+        <button class="btn-primary" onclick="saveProfile()">Saqlash</button>
+      </div>
+
+      <div id="admin-box" class="panel hidden">
+        <div class="section-title">👑 Admin Nazorat Paneli</div>
+        <div id="admin-stats" style="font-size:13px;line-height:1.6;margin-bottom:12px"></div>
+        <button class="btn-sm btn-gold" style="width:100%;margin-bottom:12px" onclick="loadAdminData()">🔄 Yangilash</button>
+        <div class="section-title">💬 Kim kimga yozgani (Oxirgi xabarlar)</div>
+        <div id="admin-msgs"></div>
+        <div class="section-title" style="margin-top:12px">👥 Foydalanuvchilar</div>
+        <div id="admin-users"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter Modal -->
+  <div id="filter-modal" class="chat-screen hidden" style="background:rgba(0,0,0,0.75);justify-content:center;padding:20px">
+    <div class="panel" style="width:100%">
+      <div class="section-title">🎯 Qidiruv filtri</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="field"><label>Yoshdan</label><input id="flt-min" type="number" value="18" /></div>
+        <div class="field"><label>Yoshgacha</label><input id="flt-max" type="number" value="35" /></div>
+      </div>
+      <div class="field" style="display:flex;align-items:center;gap:8px">
+        <input id="flt-city" type="checkbox" style="width:auto" />
+        <label style="margin:0">Faqat mening shahrimdan</label>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn-primary" onclick="saveFilter()">Qo'llash</button>
+        <button class="btn-sm btn-dark" onclick="document.getElementById('filter-modal').classList.add('hidden')">Yopish</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-app Chat Screen -->
+  <div id="chat-screen" class="chat-screen hidden">
+    <div class="header">
+      <div style="display:flex;align-items:center;gap:10px">
+        <button class="icon-btn" onclick="closeChat()">←</button>
+        <img id="chat-peer-img" src="" style="width:34px;height:34px;border-radius:50%;object-fit:cover" />
+        <div>
+          <div id="chat-peer-name" style="font-weight:700;font-size:15px"></div>
+          <div id="chat-peer-sub" style="font-size:11px;color:var(--muted)"></div>
+        </div>
+      </div>
+    </div>
+    <div id="chat-msgs" class="chat-msgs"></div>
+    <div class="chat-input-bar">
+      <input id="chat-input" placeholder="Xabar yozing..." onkeydown="if(event.key==='Enter')sendChatMsg()" />
+      <button class="btn-sm btn-gold" style="flex:0 0 70px" onclick="sendChatMsg()">Yuborish</button>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <button class="nav-btn active" data-tab="feed" onclick="switchTab('feed')">
+      <span class="ico">🃏</span>ANKETALAR
+    </button>
+    <button class="nav-btn" data-tab="likers" onclick="switchTab('likers')">
+      <span class="ico">🤍</span>LAYKLAR
+      <span id="likers-badge" class="badge hidden">0</span>
+    </button>
+    <button class="nav-btn" data-tab="chats" onclick="switchTab('chats')">
+      <span class="ico">💬</span>CHATLAR
+    </button>
+    <button class="nav-btn" data-tab="profile" onclick="switchTab('profile')">
+      <span class="ico">👤</span>PROFIL
+    </button>
+  </nav>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+    const initData = tg?.initData || "";
+
+    let me = null;
+    let feed = [];
+    let currentCard = null;
+    let expandedBio = false;
+    let activePeer = null;
+    let chatTimer = null;
+
+    async function api(url, opts = {}) {
+      const headers = opts.headers || {};
+      headers["X-Tg-Init-Data"] = initData;
+      if (opts.body && !(opts.body instanceof FormData)) {
+        headers["Content-Type"] = "application/json";
+        opts.body = JSON.stringify(opts.body);
+      }
+      const res = await fetch(url, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Xatolik");
+      return data;
+    }
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 2500);
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      ["feed", "likers", "chats", "profile"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
+      });
+      if (tab === "feed") loadFeed();
+      if (tab === "likers") loadLikers();
+      if (tab === "chats") loadChats();
+      if (tab === "profile" && me?.is_admin) loadAdminData();
+    }
+
+    function renderCard() {
+      const box = document.getElementById("feed-container");
+      if (!feed.length) {
+        currentCard = null;
+        box.innerHTML = `<div class="empty">
+          <div style="font-size:40px;margin-bottom:10px">😔</div>
+          <div>Hozircha yangi anketalar tugadi.</div>
+          <button class="btn-sm btn-gold" style="margin-top:14px;padding:10px 18px" onclick="resetSkips()">🔄 Qayta ko'rish</button>
+        </div>`;
+        return;
+      }
+      const u = feed[0];
+      currentCard = u;
+      const tags = (u.about || "").split(/[,\n]+/).map(s => s.trim()).filter(Boolean).slice(0, 4);
+      const genderTxt = u.gender === "m" ? "👦 Bola" : "👧 Qiz";
+      box.innerHTML = `
+        <div class="card-wrap">
+          <img class="card-img" src="${u.photo_url}" />
+          <div class="card-grad">
+            <div class="card-name">${esc(u.name)}, ${u.age}</div>
+            <div class="card-city">📍 ${esc(u.city)} · ${genderTxt} (${u.birth_year}-yil)</div>
+            <div class="tags-label">QIZIQISHLAR</div>
+            <div class="tags">${tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+            ${expandedBio ? `<div class="bio-box">${esc(u.about)}</div>` : ""}
+            <button class="expand-btn" onclick="expandedBio=!expandedBio;renderCard()">${expandedBio ? "⌄" : "⌃"}</button>
+            <div class="actions-row">
+              <button class="act-btn act-skip" onclick="actSkip(${u.id})">✕</button>
+              <button class="act-btn act-msg" onclick="openChat(${u.id}, '${escAttr(u.name)}', '${u.age} yosh · ${escAttr(u.city)}', '${u.photo_url}')">💬</button>
+              <button class="act-btn act-like" onclick="actLike(${u.id})">❤️</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+    function escAttr(s) { return esc(s).replace(/'/g, ""); }
+
+    async function loadFeed() {
+      if (!me?.has_photo) return;
+      const d = await api("/api/feed");
+      feed = d.items || [];
+      expandedBio = false;
+      renderCard();
+    }
+
+    async function actLike(id) {
+      const r = await api("/api/like", { method: "POST", body: { target_id: id } });
+      feed.shift();
+      renderCard();
+      toast(r.matched ? "🎉 O'zaro layk (Match)!" : "❤️ Layk yuborildi");
+      if (!feed.length) loadFeed();
+    }
+
+    async function actSkip(id) {
+      await api("/api/skip", { method: "POST", body: { target_id: id } });
+      feed.shift();
+      renderCard();
+      if (!feed.length) loadFeed();
+    }
+
+    async function resetSkips() {
+      await api("/api/reset_skips", { method: "POST" });
+      loadFeed();
+    }
+
+    async function reportCurrent() {
+      if (!currentCard) return toast("Avval anketani oching");
+      await api("/api/report", { method: "POST", body: { target_id: currentCard.id } });
+      feed.shift();
+      renderCard();
+      toast("🚨 Shikoyat yuborildi");
+    }
+
+    async function loadLikers() {
+      const d = await api("/api/likers");
+      const items = d.items || [];
+      const badge = document.getElementById("likers-badge");
+      badge.textContent = items.length;
+      badge.classList.toggle("hidden", items.length === 0);
+      const grid = document.getElementById("likers-grid");
+      if (!items.length) {
+        grid.innerHTML = `<div class="empty" style="grid-column:1/-1">Hozircha sizga hech kim layk bosmagan 💔</div>`;
+        return;
+      }
+      grid.innerHTML = items.map(u => `
+        <div class="mini-card">
+          <img src="${u.photo_url}" />
+          <div class="mini-info">
+            <div class="mini-name">${esc(u.name)}, ${u.age}</div>
+            <div class="mini-sub">${esc(u.city)} · ${u.birth_year}</div>
+            <div class="mini-btns">
+              ${u.mutual ? "" : `<button class="btn-sm btn-pink" onclick="likeBack(${u.id})">❤️</button>`}
+              <button class="btn-sm btn-gold" onclick="openChat(${u.id}, '${escAttr(u.name)}', '${u.age} yosh · ${escAttr(u.city)}', '${u.photo_url}')">💬 Yozish</button>
+            </div>
+          </div>
+        </div>`).join("");
+    }
+
+    async function likeBack(id) {
+      await api("/api/like", { method: "POST", body: { target_id: id } });
+      toast("💑 O'zaro layk!");
+      loadLikers();
+    }
+
+    async function loadChats() {
+      const d = await api("/api/chats");
+      const strip = document.getElementById("matches-strip");
+      const list = document.getElementById("chat-list");
+      strip.innerHTML = (d.matches || []).length
+        ? d.matches.map(u => `
+          <div class="match-tile" onclick="openChat(${u.id}, '${escAttr(u.name)}', '${u.age} yosh · ${escAttr(u.city)}', '${u.photo_url}')">
+            <img src="${u.photo_url}" />
+            <span>${esc(u.name)}</span>
+          </div>`).join("")
+        : `<div style="color:var(--muted);font-size:13px">Hozircha o'zaro layklar yo'q</div>`;
+
+      list.innerHTML = (d.conversations || []).length
+        ? d.conversations.map(u => `
+          <div class="chat-row" onclick="openChat(${u.id}, '${escAttr(u.name)}', '${u.age} yosh · ${escAttr(u.city)}', '${u.photo_url}')">
+            <img src="${u.photo_url}" />
+            <div class="chat-meta">
+              <div class="chat-name">${esc(u.name)}, ${u.age}</div>
+              <div class="chat-last">${u.last_from === me.id ? "✓ " : ""}${esc(u.last_content)}</div>
+            </div>
+            <div class="send-pill">➤</div>
+          </div>`).join("")
+        : `<div class="empty">Hozircha xabarlar yo'q. Anketalardan biriga yozib ko'ring!</div>`;
+    }
+
+    async function openChat(id, name, sub, img) {
+      activePeer = id;
+      document.getElementById("chat-peer-name").textContent = name;
+      document.getElementById("chat-peer-sub").textContent = sub;
+      document.getElementById("chat-peer-img").src = img;
+      document.getElementById("chat-screen").classList.remove("hidden");
+      await refreshChat();
+      clearInterval(chatTimer);
+      chatTimer = setInterval(refreshChat, 3500);
+    }
+
+    function closeChat() {
+      clearInterval(chatTimer);
+      activePeer = null;
+      document.getElementById("chat-screen").classList.add("hidden");
+      loadChats();
+    }
+
+    async function refreshChat() {
+      if (!activePeer) return;
+      const d = await api(`/api/messages/${activePeer}`);
+      const box = document.getElementById("chat-msgs");
+      box.innerHTML = (d.messages || []).map(m =>
+        `<div class="bubble ${m.from_id === me.id ? "me" : "them"}">${esc(m.content)}</div>`
+      ).join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendChatMsg() {
+      const inp = document.getElementById("chat-input");
+      const text = inp.value.trim();
+      if (!text || !activePeer) return;
+      inp.value = "";
+      await api(`/api/messages/${activePeer}`, { method: "POST", body: { text } });
+      await refreshChat();
+    }
+
+    async function uploadPhoto(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append("photo", file);
+      const r = await api("/api/photo", { method: "POST", body: fd });
+      document.getElementById("prof-preview").src = r.photo_url;
+      if (me) me.has_photo = true;
+      toast("📷 Rasm yuklandi!");
+    }
+
+    async function saveProfile() {
+      try {
+        const d = await api("/api/profile", {
+          method: "POST",
+          body: {
+            name: document.getElementById("f-name").value,
+            gender: document.getElementById("f-gender").value,
+            looking: document.getElementById("f-looking").value,
+            birth_year: Number(document.getElementById("f-year").value),
+            city: document.getElementById("f-city").value,
+            about: document.getElementById("f-about").value,
+          }
+        });
+        me = d.user;
+        toast("✅ Anketa saqlandi!");
+        switchTab("feed");
+      } catch (err) {
+        toast("❗️ " + err.message);
+      }
+    }
+
+    function openFilterModal() {
+      document.getElementById("flt-min").value = me?.min_age || 18;
+      document.getElementById("flt-max").value = me?.max_age || 35;
+      document.getElementById("flt-city").checked = Boolean(me?.same_city);
+      document.getElementById("filter-modal").classList.remove("hidden");
+    }
+
+    async function saveFilter() {
+      const d = await api("/api/filter", {
+        method: "POST",
+        body: {
+          min_age: Number(document.getElementById("flt-min").value),
+          max_age: Number(document.getElementById("flt-max").value),
+          same_city: document.getElementById("flt-city").checked,
+        }
+      });
+      me = d.user;
+      document.getElementById("filter-modal").classList.add("hidden");
+      toast("🎯 Filtr saqlandi");
+      loadFeed();
+    }
+
+    async function loadAdminData() {
+      const d = await api("/api/admin/overview");
+      const s = d.stats;
+      document.getElementById("admin-stats").innerHTML =
+        `👥 A'zolar: <b>${s.users}</b> (👦 ${s.boys} / 👧 ${s.girls})<br>` +
+        `❤️ Layklar: <b>${s.likes}</b> | 💑 Match: <b>${s.matches}</b> | 💬 Xabarlar: <b>${s.messages}</b>`;
+      document.getElementById("admin-msgs").innerHTML = (d.messages || []).slice().reverse().map(m =>
+        `<div class="admin-msg"><b>${esc(m.from_name)}</b> (${m.from_id}) ➡️ <b>${esc(m.to_name)}</b> (${m.to_id}):<br>${esc(m.content)}</div>`
+      ).join("") || "<i>Xabarlar yo'q</i>";
+      document.getElementById("admin-users").innerHTML = (d.users || []).map(u => `
+        <div class="admin-msg" style="display:flex;justify-content:space-between;align-items:center">
+          <div><b>${esc(u.name)}</b> (${u.age}, ${esc(u.city)})<br><span style="color:var(--muted)">ID: ${u.id}</span></div>
+          <button class="btn-sm ${u.banned ? "btn-gold" : "btn-pink"}" style="flex:0 0 80px" onclick="toggleBan(${u.id})">
+            ${u.banned ? "Unban" : "Ban"}
+          </button>
+        </div>`).join("");
+    }
+
+    async function toggleBan(id) {
+      await api("/api/admin/ban", { method: "POST", body: { target_id: id } });
+      loadAdminData();
+    }
+
+    async function init() {
+      try {
+        const d = await api("/api/me");
+        me = d.user;
+        if (me?.is_admin) document.getElementById("admin-box").classList.remove("hidden");
+        if (d.registered) {
+          document.getElementById("prof-preview").src = me.photo_url;
+          document.getElementById("f-name").value = me.name;
+          document.getElementById("f-gender").value = me.gender;
+          document.getElementById("f-looking").value = me.looking;
+          document.getElementById("f-year").value = me.birth_year;
+          document.getElementById("f-city").value = me.city;
+          document.getElementById("f-about").value = me.about;
+          loadLikers();
+          loadFeed();
+        } else {
+          toast("Anketangizni to'ldiring va rasm yuklang!");
+          switchTab("profile");
+        }
+      } catch (e) {
+        document.getElementById("feed-container").innerHTML =
+          `<div class="empty">Ilovani Telegram bot ichidan oching (@turtkul_chat_bot).</div>`;
+      }
+    }
+    init();
+  </script>
+</body>
+</html>
