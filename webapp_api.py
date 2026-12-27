@@ -348,8 +348,12 @@ def setup_webapp_routes(app: web.Application, bot, bot_token: str, notify_like_f
             }
             for m in db.last_messages(40)
         ]
-        users = [serialize_user(u) for u in db.recent_users(25)]
-        return web.json_response({"stats": s, "messages": msgs, "users": users})
+        users = [serialize_user(u) for u in db.recent_users(50)]
+        boys = [serialize_user(u) for u in db.users_by_gender("m", limit=200)]
+        girls = [serialize_user(u) for u in db.users_by_gender("f", limit=200)]
+        return web.json_response(
+            {"stats": s, "messages": msgs, "users": users, "boys": boys, "girls": girls}
+        )
 
     async def admin_ban_handler(request: web.Request):
         uid, _ = require_user(request)

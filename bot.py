@@ -1148,6 +1148,10 @@ def admin_panel_ikb(uid: int) -> InlineKeyboardMarkup:
         inline_keyboard=[
             [InlineKeyboardButton(text=spy_btn, callback_data="adm_spy")],
             [
+                InlineKeyboardButton(text="👦 Bolalar anketalari", callback_data="adm_g:m:0"),
+                InlineKeyboardButton(text="👧 Qizlar anketalari", callback_data="adm_g:f:0"),
+            ],
+            [
                 InlineKeyboardButton(text="📜 Oxirgi yozishmalar", callback_data="adm_msgs"),
                 InlineKeyboardButton(text="🔎 Chatni tekshirish", callback_data="adm_chat_q"),
             ],
@@ -1353,12 +1357,60 @@ async def cb_adm_user_card(cb: CallbackQuery):
     await cb.answer()
 
 
+@router.callback_query(F.data.startswith("adm_g:"))
+async def cb_adm_gender_list(cb: CallbackQuery):
+    if not db.is_admin(cb.from_user.id):
+        return
+    _, g, page_s = cb.data.split(":")
+    page = max(0, int(page_s))
+    per_page = 12
+    total = db.count_by_gender(g)
+    users = db.users_by_gender(g, limit=per_page, offset=page * per_page)
+    title = "👦 <b>Barcha bolalar anketalari</b>" if g == "m" else "👧 <b>Barcha qizlar anketalari</b>"
+    if not users:
+        await cb.message.edit_text(
+            f"{title}\n\n<i>Hozircha anketalar yo'q.</i>",
+            reply_markup=InlineKeyboardMarkup(
+                inline_keyboard=[[InlineKeyboardButton(text="⬅️ Admin panel", callback_data="adm_home")]]
+            ),
+        )
+        await cb.answer()
+        return
+
+    lines = [f"{title} (jami: <b>{total}</b> ta | sahifa {page + 1}):\n"]
+    btns = []
+    row = []
+    for u in users:
+        age = db.cur_year() - int(u["birth_year"])
+        uname = f"@{esc(u['username'])}" if u["username"] else f"ID:{u['id']}"
+        lines.append(f"• <b>{esc(u['name'])}</b> ({age} yosh, {esc(u['city'])}) — {uname}")
+        row.append(InlineKeyboardButton(text=f"👤 {u['name'][:12]}", callback_data=f"adm_u:{u['id']}"))
+        if len(row) == 2:
+            btns.append(row)
+            row = []
+    if row:
+        btns.append(row)
+
+    nav = []
+    if page > 0:
+        nav.append(InlineKeyboardButton(text="⬅️ Oldingi", callback_data=f"adm_g:{g}:{page - 1}"))
+    if (page + 1) * per_page < total:
+        nav.append(InlineKeyboardButton(text="Keyingi ➡️", callback_data=f"adm_g:{g}:{page + 1}"))
+    if nav:
+        btns.append(nav)
+    btns.append([InlineKeyboardButton(text="⬅️ Admin panel", callback_data="adm_home")])
+
+    await cb.message.edit_text("\n".join(lines), reply_markup=InlineKeyboardMarkup(inline_keyboard=btns))
+    await cb.answer()
+
+
 async def send_admin_user_card(target: Message, uid: int):
     u = db.get_user(uid)
     if not u:
         await target.answer(f"❌ <code>{uid}</code> ID li foydalanuvchi bazada topilmadi.")
         return
     uname = f"@{esc(u['username'])}" if u["username"] else "yo'q"
+    tg_link = f"https://t.me/{u['username']}" if u["username"] else f"tg://user?id={uid}"
     ban_txt = "✅ Bandan chiqarish (Unban)" if u["banned"] else "🚫 Bloklash (Ban)"
     adm_txt = "👑 Adminlikni olish" if db.is_admin(uid) else "👑 Admin qilish"
     head = (
@@ -1368,6 +1420,7 @@ async def send_admin_user_card(target: Message, uid: int):
     )
     ikb = InlineKeyboardMarkup(
         inline_keyboard=[
+            [InlineKeyboardButton(text="✈️ Telegram lichkasiga o'tish", url=tg_link)],
             [
                 InlineKeyboardButton(text=ban_txt, callback_data=f"adm_ban:{uid}"),
                 InlineKeyboardButton(text="🗑 O'chirish", callback_data=f"adm_del:{uid}"),

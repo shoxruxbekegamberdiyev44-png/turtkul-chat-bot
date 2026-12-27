@@ -153,6 +153,17 @@ def recent_users(limit=15):
     return conn.execute("SELECT * FROM users ORDER BY created DESC LIMIT ?", (limit,)).fetchall()
 
 
+def users_by_gender(gender: str, limit: int = 12, offset: int = 0):
+    return conn.execute(
+        "SELECT * FROM users WHERE gender=? ORDER BY created DESC LIMIT ? OFFSET ?",
+        (gender, limit, offset),
+    ).fetchall()
+
+
+def count_by_gender(gender: str) -> int:
+    return conn.execute("SELECT COUNT(*) FROM users WHERE gender=?", (gender,)).fetchone()[0]
+
+
 # ---------- browse / likes ----------
 def next_candidate(uid):
     me = get_user(uid)

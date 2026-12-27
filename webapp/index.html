@@ -464,7 +464,12 @@
         <button class="btn-sm btn-gold" style="width:100%;margin-bottom:12px" onclick="loadAdminData()">🔄 Yangilash</button>
         <div class="section-title">💬 Kim kimga yozgani (Oxirgi xabarlar)</div>
         <div id="admin-msgs"></div>
-        <div class="section-title" style="margin-top:12px">👥 Foydalanuvchilar</div>
+        <div class="section-title" style="margin-top:12px">👥 Anketalar (Alohida)</div>
+        <div style="display:flex;gap:6px;margin-bottom:10px">
+          <button id="adm-tab-m" class="btn-sm btn-gold" onclick="setAdminGender('m')">👦 Bolalar</button>
+          <button id="adm-tab-f" class="btn-sm btn-dark" onclick="setAdminGender('f')">👧 Qizlar</button>
+          <button id="adm-tab-all" class="btn-sm btn-dark" onclick="setAdminGender('all')">👥 Hammasi</button>
+        </div>
         <div id="admin-users"></div>
       </div>
     </div>
@@ -791,22 +796,62 @@
       loadFeed();
     }
 
+    let adminData = null;
+    let adminGender = "m";
+
+    function openTgProfile(username, id) {
+      const url = username ? `https://t.me/${username}` : `tg://user?id=${id}`;
+      if (tg?.openTelegramLink && username) {
+        tg.openTelegramLink(url);
+      } else {
+        window.open(url, "_blank");
+      }
+    }
+
+    function setAdminGender(g) {
+      adminGender = g;
+      ["m", "f", "all"].forEach(k => {
+        const el = document.getElementById("adm-tab-" + k);
+        el.className = "btn-sm " + (k === g ? "btn-gold" : "btn-dark");
+      });
+      renderAdminUsers();
+    }
+
+    function renderAdminUsers() {
+      if (!adminData) return;
+      const list = adminGender === "m" ? (adminData.boys || [])
+                 : adminGender === "f" ? (adminData.girls || [])
+                 : (adminData.users || []);
+      document.getElementById("admin-users").innerHTML = list.map(u => `
+        <div class="admin-msg" style="display:flex;gap:10px;align-items:center">
+          <img src="${u.photo_url}" style="width:46px;height:46px;border-radius:10px;object-fit:cover;flex-shrink:0;background:#222" />
+          <div style="flex:1;min-width:0">
+            <div><b>${esc(u.name)}</b> (${u.age} yosh, ${esc(u.city)})</div>
+            <div style="color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(u.about)}</div>
+            <div style="color:var(--muted);font-size:11px">${u.username ? "@" + esc(u.username) : "ID: " + u.id}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">
+            <button class="btn-sm btn-gold" style="padding:5px 8px" onclick="openTgProfile('${escAttr(u.username)}', ${u.id})">✈️ Lichka</button>
+            <button class="btn-sm ${u.banned ? "btn-dark" : "btn-pink"}" style="padding:5px 8px" onclick="toggleBan(${u.id})">
+              ${u.banned ? "Unban" : "Ban"}
+            </button>
+          </div>
+        </div>`).join("") || "<i>Anketalar topilmadi</i>";
+    }
+
     async function loadAdminData() {
       const d = await api("/api/admin/overview");
+      adminData = d;
       const s = d.stats;
       document.getElementById("admin-stats").innerHTML =
         `👥 A'zolar: <b>${s.users}</b> (👦 ${s.boys} / 👧 ${s.girls})<br>` +
         `❤️ Layklar: <b>${s.likes}</b> | 💑 Match: <b>${s.matches}</b> | 💬 Xabarlar: <b>${s.messages}</b>`;
+      document.getElementById("adm-tab-m").textContent = `👦 Bolalar (${(d.boys || []).length})`;
+      document.getElementById("adm-tab-f").textContent = `👧 Qizlar (${(d.girls || []).length})`;
       document.getElementById("admin-msgs").innerHTML = (d.messages || []).slice().reverse().map(m =>
         `<div class="admin-msg"><b>${esc(m.from_name)}</b> (${m.from_id}) ➡️ <b>${esc(m.to_name)}</b> (${m.to_id}):<br>${esc(m.content)}</div>`
       ).join("") || "<i>Xabarlar yo'q</i>";
-      document.getElementById("admin-users").innerHTML = (d.users || []).map(u => `
-        <div class="admin-msg" style="display:flex;justify-content:space-between;align-items:center">
-          <div><b>${esc(u.name)}</b> (${u.age}, ${esc(u.city)})<br><span style="color:var(--muted)">ID: ${u.id}</span></div>
-          <button class="btn-sm ${u.banned ? "btn-gold" : "btn-pink"}" style="flex:0 0 80px" onclick="toggleBan(${u.id})">
-            ${u.banned ? "Unban" : "Ban"}
-          </button>
-        </div>`).join("");
+      renderAdminUsers();
     }
 
     async function toggleBan(id) {
